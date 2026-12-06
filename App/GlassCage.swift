@@ -9,7 +9,7 @@ struct GlassCage: View {
 
     @State private var ripple: CGFloat = 0
     @State private var rippleOpacity: Double = 0
-    @State private var tapPoint: CGPoint = .center
+    @State private var tapPoint: CGPoint = .zero
 
     var body: some View {
         GeometryReader { geo in
