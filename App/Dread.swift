@@ -50,12 +50,11 @@ final class Dread: ObservableObject {
     private func applyAlternateIcon() {
         let target = (lampsBroken || nightMode) ? "AppIconAfter" : nil
         Task { @MainActor in
-            do {
-                if UIApplication.shared.supportsAlternateIcons {
-                    try await UIApplication.shared.setAlternateIconName(target)
+            guard UIApplication.shared.supportsAlternateIcons else { return }
+            UIApplication.shared.setAlternateIconName(target) { error in
+                if let error {
+                    os_log("icon switch failed: %{public}@", error.localizedDescription)
                 }
-            } catch {
-                os_log("icon switch failed: %{public}@", error.localizedDescription)
             }
         }
     }
