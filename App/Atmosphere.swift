@@ -8,6 +8,7 @@ struct LampCeiling: View {
 
     @State private var flicker = 1.0
     @State private var shards: [Shard] = []
+    @State private var timer: Timer?
 
     private struct Shard: Identifiable {
         let id = UUID()
@@ -23,26 +24,24 @@ struct LampCeiling: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .top) {
-                // Cord
                 Rectangle()
                     .fill(.white.opacity(0.12))
                     .frame(width: 1, height: 26)
-                    .padding(.top, 34)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.trailing, geo.size.width * 0.26)
+                    .padding(.top, 20)
 
                 Rectangle()
                     .fill(.white.opacity(0.12))
                     .frame(width: 1, height: 18)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, geo.size.width * 0.2)
+                    .padding(.top, 20)
 
-                // A single surviving bulb
                 if broken {
                     Circle()
                         .fill(.white.opacity(0.06))
                         .frame(width: 14, height: 14)
-                        .shadow(color: .white.opacity(night ? 0.05 : 0.35), radius: 6)
                         .offset(x: -geo.size.width * 0.26, y: 26)
                 } else {
                     Circle()
@@ -51,10 +50,9 @@ struct LampCeiling: View {
                         .blur(radius: 0.6)
                         .shadow(color: .yellow.opacity(0.75 * flicker), radius: 26)
                         .offset(x: geo.size.width * 0.2, y: 26)
-                        .opacity(night ? 0.35 : 1)
+                        .opacity(night ? 0.3 : 1)
                 }
 
-                // Cone of light
                 if lit {
                     Triangle()
                         .fill(
@@ -64,12 +62,12 @@ struct LampCeiling: View {
                                 endPoint: .bottom
                             )
                         )
-                        .frame(width: geo.size.width * 0.9, height: geo.size.height * 0.55)
-                        .offset(x: geo.size.width * 0.2)
-                        .blur(radius: 12)
+                        .frame(width: geo.size.width * 0.9, height: geo.size.height * 1.6)
+                        .offset(x: geo.size.width * 0.2, y: 26)
+                        .blur(radius: 14)
+                        .allowsHitTesting(false)
                 }
 
-                // Glass shards
                 ForEach(shards) { shard in
                     Image(systemName: "triangle.fill")
                         .font(.system(size: 7))
@@ -80,6 +78,10 @@ struct LampCeiling: View {
             }
             .frame(height: geo.size.height, alignment: .top)
             .onAppear { startFlicker() }
+            .onDisappear {
+                timer?.invalidate()
+                timer = nil
+            }
             .onChange(of: broken) { isBroken in
                 if isBroken { shatter(in: geo.size) }
             }
@@ -88,14 +90,14 @@ struct LampCeiling: View {
     }
 
     private func startFlicker() {
-        var current = 1.0
-        Timer.scheduledTimer(withTimeInterval: 0.18, repeats: true) { _ in
+        guard timer == nil else { return }
+        timer = Timer.scheduledTimer(withTimeInterval: 0.18, repeats: true) { _ in
             if broken || night {
                 flicker = 0
                 return
             }
-            current = Bool.random() ? 1.0 : Double.random(in: 0.45...0.9)
-            withAnimation(.linear(duration: 0.08)) { flicker = current }
+            let value = Bool.random() ? 1.0 : Double.random(in: 0.45...0.9)
+            withAnimation(.linear(duration: 0.08)) { flicker = value }
         }
     }
 
@@ -140,19 +142,27 @@ struct AtmoBackdrop: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(
-                colors: broken
-                    ? [Color(red: 0.11, green: 0.04, blue: 0.06), Color(red: 0.03, green: 0.02, blue: 0.03)]
-                    : [Color(red: 0.14, green: 0.07, blue: 0.16), Color(red: 0.03, green: 0.02, blue: 0.05)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
             GooGradientBackground()
-                .opacity(broken ? 0.22 : 0.5)
-                .saturation(broken ? 0.35 : 0.85)
+                .opacity(broken ? 0.45 : 1.0)
+                .saturation(broken ? 0.55 : 1.0)
+                .brightness(broken ? -0.12 : 0)
+                .overlay {
+                    if broken {
+                        LinearGradient(
+                            colors: [.red.opacity(0.18), .black.opacity(0.45)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    }
+                }
+
+            if night {
+                Color.black.opacity(0.4)
+            }
 
             NoiseOverlay()
-                .opacity(0.16)
+                .opacity(0.12)
+                .blendMode(.overlay)
         }
         .ignoresSafeArea()
     }
@@ -162,10 +172,10 @@ struct NoiseOverlay: View {
     var body: some View {
         Canvas { context, size in
             var generator = SystemRandomNumberGenerator()
-            for _ in 0..<420 {
+            for _ in 0..<260 {
                 let x = CGFloat(Double.random(in: 0...1, using: &generator)) * size.width
                 let y = CGFloat(Double.random(in: 0...1, using: &generator)) * size.height
-                let alpha = Double.random(in: 0.02...0.12, using: &generator)
+                let alpha = Double.random(in: 0.02...0.08, using: &generator)
                 context.fill(
                     Path(ellipseIn: CGRect(x: x, y: y, width: 1.4, height: 1.4)),
                     with: .color(.white.opacity(alpha))

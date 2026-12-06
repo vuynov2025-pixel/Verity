@@ -29,35 +29,86 @@ enum PetTab: Int, CaseIterable, Identifiable {
     }
 }
 
+// MARK: - Slide-in page
+
+struct PageShell<Content: View>: View {
+    var isActive: Bool
+    var direction: CGFloat
+    @ViewBuilder var content: Content
+
+    @State private var offset: CGFloat = 0
+    @State private var opacity: Double = 1
+
+    var body: some View {
+        content
+            .offset(x: offset)
+            .opacity(opacity)
+            .onChange(of: isActive) { active in
+                guard active else { return }
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    offset = direction * 110
+                    opacity = 0.15
+                }
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
+                    offset = 0
+                    opacity = 1
+                }
+            }
+    }
+}
+
 // MARK: - Root
 
 struct PetRootView: View {
     @StateObject private var model = PetModel()
     @StateObject private var dread = Dread.shared
     @StateObject private var scare = ScareController()
+
     @State private var tab: PetTab = .pet
+    @State private var direction: CGFloat = 1
+
+    private var selection: Binding<PetTab> {
+        Binding(
+            get: { tab },
+            set: { newValue in
+                guard newValue != tab else { return }
+                direction = newValue.rawValue > tab.rawValue ? 1 : -1
+                tab = newValue
+            }
+        )
+    }
 
     var body: some View {
         ZStack {
             AtmoBackdrop(broken: dread.lampsBroken, night: dread.nightMode)
 
-            TabView(selection: $tab) {
-                PetHomeView(model: model, scare: scare)
-                    .tag(PetTab.pet)
-                    .tabItem { Label("Верность", systemImage: "heart.circle.fill") }
+            TabView(selection: selection) {
+                PageShell(isActive: tab == .pet, direction: direction) {
+                    PetHomeView(model: model, scare: scare)
+                }
+                .tag(PetTab.pet)
+                .tabItem { Label("Верность", systemImage: "heart.circle.fill") }
 
-                CareView(model: model)
-                    .tag(PetTab.care)
-                    .tabItem { Label("Уход", systemImage: "fork.knife") }
-                    .badge(model.needsAttention ? 1 : 0)
+                PageShell(isActive: tab == .care, direction: direction) {
+                    CareView(model: model)
+                }
+                .tag(PetTab.care)
+                .tabItem { Label("Уход", systemImage: "fork.knife") }
+                .badge(model.needsAttention ? 1 : 0)
 
-                StatsView(model: model)
-                    .tag(PetTab.stats)
-                    .tabItem { Label("Статистика", systemImage: "chart.line.uptrend.xyaxis") }
+                PageShell(isActive: tab == .stats, direction: direction) {
+                    StatsView(model: model)
+                }
+                .tag(PetTab.stats)
+                .tabItem { Label("Статистика", systemImage: "chart.line.uptrend.xyaxis") }
 
-                SettingsView(model: model)
-                    .tag(PetTab.settings)
-                    .tabItem { Label("Настройки", systemImage: "gearshape.fill") }
+                PageShell(isActive: tab == .settings, direction: direction) {
+                    SettingsView(model: model)
+                }
+                .tag(PetTab.settings)
+                .tabItem { Label("Настройки", systemImage: "gearshape.fill") }
             }
             .background(Color.clear)
             .tint(.white)
@@ -68,10 +119,6 @@ struct PetRootView: View {
         .onAppear {
             model.startTicking()
             Dread.shared.preloadJumpscare()
-            let appearance = UITabBarAppearance()
-            appearance.configureWithDefaultBackground()
-            UITabBar.appearance().standardAppearance = appearance
-            UITabBar.appearance().scrollEdgeAppearance = appearance
         }
         .onChange(of: model.mood) { mood in
             if mood == .angry { triggerScare() }
