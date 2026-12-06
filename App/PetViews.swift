@@ -18,19 +18,17 @@ struct PetHomeView: View {
                 header
 
                 VStack(spacing: 10) {
-                    VerityPortrait(mood: model.mood, broken: dread.lampsBroken, scale: bounce)
-                        .offset(y: floatUp ? -5 : 5)
-                        .onTapGesture {
-                            if model.mood == .angry {
-                                model.disturb()
-                                return
-                            }
-                            model.pet()
-                            withAnimation(.spring(response: 0.25, dampingFraction: 0.45)) { bounce = 1.05 }
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                                withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { bounce = 1 }
-                            }
+                    GlassCage(model: model, broken: dread.lampsBroken) {
+                        if model.mood == .angry {
+                            model.disturb()
+                            return
                         }
+                        model.pet()
+                        withAnimation(.spring(response: 0.25, dampingFraction: 0.45)) { bounce = 1.05 }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { bounce = 1 }
+                        }
+                    }
 
                     Text(model.mood.label)
                         .font(.system(size: 14, weight: .bold, design: .rounded))
@@ -171,28 +169,21 @@ struct CareView: View {
                     model.toggleSleep()
                 }
 
-                Button {
-                    taps += 1
-                    Haptics.rigid()
-                    model.disturb()
-                    if taps >= 3 {
-                        taps = 0
-                        model.anger = 0.95
+                VStack(spacing: 6) {
+                    GlassCage(model: model, broken: dread.lampsBroken) {
+                        taps += 1
+                        Haptics.rigid()
+                        model.disturb()
+                        if taps >= 3 {
+                            taps = 0
+                            model.anger = 0.95
+                        }
                     }
-                } label: {
-                    VStack(spacing: 4) {
-                        Text("Потыкать в стекло")
-                            .font(.system(size: 13, weight: .semibold))
-                        Text("Ему это не нравится")
-                            .font(.system(size: 10))
-                            .opacity(0.6)
-                    }
-                    .foregroundStyle(.red.opacity(0.85))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .glassSurface(cornerRadius: 20, tint: .red.opacity(0.14), interactive: true)
+                    Text("Потыкать в стекло — ему это не нравится (\(taps)/3)")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.red.opacity(0.7))
+                        .frame(maxWidth: .infinity, alignment: .center)
                 }
-                .buttonStyle(.plain)
 
                 if model.needsAttention {
                     Text("\(model.name) нуждается в заботе")
