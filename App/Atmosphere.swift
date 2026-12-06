@@ -142,27 +142,36 @@ struct AtmoBackdrop: View {
 
     var body: some View {
         ZStack {
+            // Static base gradient: always visible, guaranteed colour.
+            LinearGradient(
+                colors: broken
+                    ? [Color(red: 0.32, green: 0.06, blue: 0.12), Color(red: 0.10, green: 0.02, blue: 0.06)]
+                    : [Color(red: 0.42, green: 0.05, blue: 0.62), Color(red: 0.03, green: 0.10, blue: 0.42)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+
+            // Animated colour blobs. They start their animation only after the
+            // first frame, so the base gradient is what you see immediately.
             GooGradientBackground()
-                .opacity(broken ? 0.45 : 1.0)
-                .saturation(broken ? 0.55 : 1.0)
-                .brightness(broken ? -0.12 : 0)
-                .overlay {
-                    if broken {
-                        LinearGradient(
-                            colors: [.red.opacity(0.18), .black.opacity(0.45)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    }
-                }
+                .blendMode(.plusLighter)
+                .opacity(broken ? 0.55 : 1.0)
+                .saturation(broken ? 0.5 : 1.0)
+
+            if broken {
+                LinearGradient(
+                    colors: [.red.opacity(0.20), .clear, .black.opacity(0.35)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
 
             if night {
-                Color.black.opacity(0.4)
+                Color.black.opacity(0.35)
             }
 
             NoiseOverlay()
-                .opacity(0.12)
-                .blendMode(.overlay)
+                .opacity(0.10)
         }
         .ignoresSafeArea()
     }

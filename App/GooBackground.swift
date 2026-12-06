@@ -3,6 +3,8 @@ import SwiftUI
 // MARK: - Animated gradient background (port of the CSS "goo" gradient)
 
 struct GooGradientBackground: View {
+    var animated: Bool = true
+    var opaqueBase: Bool = false
     @State private var run = false
 
     private static let bg1 = Color(red: 108 / 255, green: 0, blue: 162 / 255)
@@ -22,6 +24,7 @@ struct GooGradientBackground: View {
 
             ZStack {
                 LinearGradient(colors: [Self.bg1, Self.bg2], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .opacity(opaqueBase ? 1 : 0)
 
                 // g1 — vertical drift
                 blob(color: Self.c1, diameter: d, opacity: 1)
@@ -42,11 +45,10 @@ struct GooGradientBackground: View {
                 // g5 — huge fast orbit
                 orbiting(color: Self.c5, diameter: d * 1.7, radius: 330, opacity: 1, degrees: 360, duration: 22, reversed: false, dy: -60)
             }
-            .compositingGroup()
             .saturation(1.08)
         }
         .ignoresSafeArea()
-        .onAppear { run = true }
+        .onAppear { if animated { run = true } }
     }
 
     private func blob(color: Color, diameter: CGFloat, opacity: Double) -> some View {

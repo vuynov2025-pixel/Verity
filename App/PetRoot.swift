@@ -119,10 +119,20 @@ struct PetRootView: View {
         .onAppear {
             model.startTicking()
             Dread.shared.preloadJumpscare()
+            applyTabBarAppearance()
         }
         .onChange(of: model.mood) { mood in
             if mood == .angry { triggerScare() }
         }
+    }
+
+    private func applyTabBarAppearance() {
+        let transparent = UITabBarAppearance()
+        transparent.configureWithTransparentBackground()
+        transparent.backgroundEffect = nil
+        transparent.backgroundColor = .clear
+        UITabBar.appearance().standardAppearance = transparent
+        UITabBar.appearance().scrollEdgeAppearance = transparent
     }
 
     private func triggerScare() {
