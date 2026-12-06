@@ -1,0 +1,177 @@
+import SwiftUI
+
+// MARK: - Atmosphere
+
+struct LampCeiling: View {
+    var broken: Bool
+    var night: Bool
+
+    @State private var flicker = 1.0
+    @State private var shards: [Shard] = []
+
+    private struct Shard: Identifiable {
+        let id = UUID()
+        var x: CGFloat
+        var y: CGFloat
+        var rotation: Double
+        var fall: CGFloat
+        var opacity: Double
+    }
+
+    private var lit: Bool { !broken && !night }
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .top) {
+                // Cord
+                Rectangle()
+                    .fill(.white.opacity(0.12))
+                    .frame(width: 1, height: 26)
+                    .padding(.top, 34)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.trailing, geo.size.width * 0.26)
+
+                Rectangle()
+                    .fill(.white.opacity(0.12))
+                    .frame(width: 1, height: 18)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, geo.size.width * 0.2)
+
+                // A single surviving bulb
+                if broken {
+                    Circle()
+                        .fill(.white.opacity(0.06))
+                        .frame(width: 14, height: 14)
+                        .shadow(color: .white.opacity(night ? 0.05 : 0.35), radius: 6)
+                        .offset(x: -geo.size.width * 0.26, y: 26)
+                } else {
+                    Circle()
+                        .fill(.yellow.opacity(0.85 * flicker))
+                        .frame(width: 16, height: 16)
+                        .blur(radius: 0.6)
+                        .shadow(color: .yellow.opacity(0.75 * flicker), radius: 26)
+                        .offset(x: geo.size.width * 0.2, y: 26)
+                        .opacity(night ? 0.35 : 1)
+                }
+
+                // Cone of light
+                if lit {
+                    Triangle()
+                        .fill(
+                            LinearGradient(
+                                colors: [.yellow.opacity(0.14 * flicker), .clear],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .frame(width: geo.size.width * 0.9, height: geo.size.height * 0.55)
+                        .offset(x: geo.size.width * 0.2)
+                        .blur(radius: 12)
+                }
+
+                // Glass shards
+                ForEach(shards) { shard in
+                    Image(systemName: "triangle.fill")
+                        .font(.system(size: 7))
+                        .foregroundStyle(.white.opacity(0.55 * shard.opacity))
+                        .rotationEffect(.degrees(shard.rotation))
+                        .offset(x: shard.x, y: shard.y + shard.fall)
+                }
+            }
+            .frame(height: geo.size.height, alignment: .top)
+            .onAppear { startFlicker() }
+            .onChange(of: broken) { isBroken in
+                if isBroken { shatter(in: geo.size) }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func startFlicker() {
+        var current = 1.0
+        Timer.scheduledTimer(withTimeInterval: 0.18, repeats: true) { _ in
+            if broken || night {
+                flicker = 0
+                return
+            }
+            current = Bool.random() ? 1.0 : Double.random(in: 0.45...0.9)
+            withAnimation(.linear(duration: 0.08)) { flicker = current }
+        }
+    }
+
+    private func shatter(in size: CGSize) {
+        var generated: [Shard] = []
+        for _ in 0..<22 {
+            generated.append(Shard(
+                x: CGFloat.random(in: -size.width * 0.22...size.width * 0.22),
+                y: 26,
+                rotation: Double.random(in: 0...360),
+                fall: 0,
+                opacity: 1
+            ))
+        }
+        shards = generated
+        withAnimation(.easeIn(duration: 0.85)) {
+            for index in shards.indices {
+                shards[index].fall = size.height * CGFloat.random(in: 0.25...0.5)
+                shards[index].opacity = 0
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            shards = []
+        }
+    }
+}
+
+struct Triangle: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.closeSubpath()
+        return path
+    }
+}
+
+struct AtmoBackdrop: View {
+    var broken: Bool
+    var night: Bool
+
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: broken
+                    ? [Color(red: 0.11, green: 0.04, blue: 0.06), Color(red: 0.03, green: 0.02, blue: 0.03)]
+                    : [Color(red: 0.14, green: 0.07, blue: 0.16), Color(red: 0.03, green: 0.02, blue: 0.05)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            GooGradientBackground()
+                .opacity(broken ? 0.22 : 0.5)
+                .saturation(broken ? 0.35 : 0.85)
+
+            NoiseOverlay()
+                .opacity(0.16)
+        }
+        .ignoresSafeArea()
+    }
+}
+
+struct NoiseOverlay: View {
+    var body: some View {
+        Canvas { context, size in
+            var generator = SystemRandomNumberGenerator()
+            for _ in 0..<420 {
+                let x = CGFloat(Double.random(in: 0...1, using: &generator)) * size.width
+                let y = CGFloat(Double.random(in: 0...1, using: &generator)) * size.height
+                let alpha = Double.random(in: 0.02...0.12, using: &generator)
+                context.fill(
+                    Path(ellipseIn: CGRect(x: x, y: y, width: 1.4, height: 1.4)),
+                    with: .color(.white.opacity(alpha))
+                )
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
